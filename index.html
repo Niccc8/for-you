@@ -170,9 +170,9 @@ body::after{content:"";position:fixed;inset:0;background-image:var(--grain);opac
 #booth .stage>*{grid-area:1/1}
 /* viewfinder, matted in the chosen paper so she can preview it */
 .vfw{height:100%;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
-.mat{position:relative;height:calc(100% - 30px);max-width:100%;aspect-ratio:.82;padding:4.5% 4.5% 13%;border-radius:2px;background:#f7f2ea;
+.mat{position:relative;height:calc(100% - 30px);max-width:100%;aspect-ratio:.82;padding:4.5% 4.5% 22%;border-radius:2px;background:#f7f2ea;
   box-shadow:0 30px 60px -30px rgba(40,28,28,.55),0 2px 6px rgba(40,28,28,.08);transition:background .7s var(--io)}
-.mat .mlily{position:absolute;left:0;right:0;bottom:2.5%;height:9%;display:grid;place-items:center;opacity:.85}
+.mat .mlily{position:absolute;left:0;right:0;bottom:2.2%;height:17.5%;opacity:.95}
 .mat .mlily canvas{position:absolute;left:50%;top:0;height:100%;width:auto;translate:-50% 0}
 .vf{position:relative;width:100%;height:100%;overflow:hidden;background:#1a1716}
 .vf video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);transition:filter .7s var(--io)}
@@ -942,7 +942,12 @@ addEventListener('keydown', e => {
 });
 let rt = 0; addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(layout, 120); });
 window.__lily = { seek(t) { story = t; TA = t; dirty = true; } };   // optional: jump the timeline from the console
-window.LILY = { view: VIEW, get story() { return story; }, get paused() { return paused; }, get mono() { return mono; } };
+window.LILY = { view: VIEW, get story() { return story; }, get paused() { return paused; }, get mono() { return mono; },
+  // a clean, whole-plant render for the photobooth: neutral framing, no glow halo, full colour, full bloom
+  snapshot() { const v = { x: VIEW.x, y: VIEW.y, s: VIEW.s }, g = CFG.GLOW, m = mono, f = fade;
+    VIEW.x = 0; VIEW.y = -0.03; VIEW.s = 1; CFG.GLOW = 0; mono = false; fade = 1; render(Math.max(story, 24));
+    const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.getContext('2d').drawImage(cv, 0, 0);
+    VIEW.x = v.x; VIEW.y = v.y; VIEW.s = v.s; CFG.GLOW = g; mono = m; fade = f; render(story); dirty = true; return c; } };
 
 const boot = () => { buildRamp(); layout(); requestAnimationFrame(tick); };
 const fontReady = document.fonts && document.fonts.load ? document.fonts.load('16px "JetBrains Mono"') : Promise.resolve();
@@ -1574,7 +1579,7 @@ function setPh() {
 }
 function preview() {   // live preview of the chosen tone (on the camera) and paper (as the mat around it)
   video.style.filter = LIVE[tone]; mat.style.background = PAPER[paper].bg;
-  const ml = mat.querySelector('.mlily'); if (!ml.firstChild) { const L = lilyCanvas(240); if (L) ml.appendChild(L); }
+  const ml = mat.querySelector('.mlily'); if (!ml.firstChild) { const L = lilyCanvas(420); if (L) ml.appendChild(L); }
 }
 
 function openBooth() {
@@ -1641,28 +1646,28 @@ function grade(src, name) {
   g.putImageData(id, 0, 0); return c;
 }
 /* the ASCII lilies, cropped off the live canvas: used under each strip and on the viewfinder mat */
-let lilyBox = null;
+let lilyBox = null, lilySrc = null;
 function lilyCanvas(width) {
-  const src = document.getElementById('c');
+  const src = lilySrc || (lilySrc = LILY.snapshot ? LILY.snapshot() : document.getElementById('c'));
   if (!lilyBox) { const sw = 320, sh = Math.round(src.height * sw / src.width), t = document.createElement('canvas'); t.width = sw; t.height = sh;
     const tg = t.getContext('2d', { willReadFrequently: true }); tg.drawImage(src, 0, 0, sw, sh); const a = tg.getImageData(0, 0, sw, sh).data;
     const colA = new Float32Array(sw), rowA = new Float32Array(sh);
     for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) { const v = a[(y * sw + x) * 4 + 3]; if (v > 40) { colA[x]++; rowA[y]++; } }
     const pick = (arr, n) => { let i0 = 0, i1 = n - 1; const tot = arr.reduce((s, v) => s + v, 0); if (!tot) return null; let acc = 0;
-      for (let i = 0; i < n; i++) { acc += arr[i]; if (acc > tot * .02) { i0 = i; break; } } acc = 0;
-      for (let i = n - 1; i >= 0; i--) { acc += arr[i]; if (acc > tot * .02) { i1 = i; break; } } return [i0, i1]; };
+      for (let i = 0; i < n; i++) { acc += arr[i]; if (acc > tot * .006) { i0 = i; break; } } acc = 0;
+      for (let i = n - 1; i >= 0; i--) { acc += arr[i]; if (acc > tot * .006) { i1 = i; break; } } return [i0, i1]; };
     const X = pick(colA, sw), Y = pick(rowA, sh); if (!X || !Y) return null; const k = src.width / sw;
-    lilyBox = { x: X[0] * k, y: Y[0] * k, w: (X[1] - X[0] + 1) * k, h: Math.min(Y[1] - Y[0] + 1, (X[1] - X[0]) * .75) * k }; }
+    lilyBox = { x: X[0] * k, y: Y[0] * k, w: (X[1] - X[0] + 1) * k, h: (Y[1] - Y[0] + 1) * k }; }
   const L = lilyBox, c = document.createElement('canvas'), h = Math.round(width * L.h / L.w); c.width = width; c.height = h;
   c.getContext('2d').drawImage(src, L.x, L.y, L.w, L.h, 0, 0, width, h); return c;
 }
 function composeStrip(set, lily) {
-  const SW = 720, M = 46, G = 22, fw = SW - 2 * M, fh = Math.round(fw / .886), foot = 300, Hh = M + 4 * fh + 3 * G + foot;
+  const SW = 720, M = 46, G = 22, fw = SW - 2 * M, fh = Math.round(fw / .886), foot = 400, Hh = M + 4 * fh + 3 * G + foot;
   const c = document.createElement('canvas'); c.width = SW; c.height = Hh; const g = c.getContext('2d');
   g.fillStyle = PAPER[paper].bg; g.fillRect(0, 0, SW, Hh);
   set.forEach((s, i) => { const y = M + i * (fh + G); g.drawImage(grade(s, tone), M, y, fw, fh); g.strokeStyle = 'rgba(0,0,0,.08)'; g.strokeRect(M + .5, y + .5, fw - 1, fh - 1); });
-  if (lily) { const fy = M + 4 * fh + 3 * G, box = foot - 40, s = Math.min((SW - 2 * M) / lily.width, box / lily.height), w = lily.width * s, h = lily.height * s;
-    g.globalAlpha = .95; g.drawImage(lily, (SW - w) / 2, fy + 20 + (box - h) / 2, w, h); g.globalAlpha = 1; }
+  if (lily) { const fy = M + 4 * fh + 3 * G, box = foot - 70, s = Math.min((SW - 2 * M) * .7 / lily.width, box / lily.height), w = lily.width * s, h = lily.height * s;
+    g.globalAlpha = .95; g.drawImage(lily, (SW - w) / 2, fy + 34 + (box - h) / 2, w, h); g.globalAlpha = 1; }
   const GR = document.createElement('canvas'); GR.width = GR.height = 128; const gg = GR.getContext('2d'), nd = gg.createImageData(128, 128);
   for (let i = 0; i < nd.data.length; i += 4) { const v = Math.random() * 255; nd.data[i] = nd.data[i + 1] = nd.data[i + 2] = v; nd.data[i + 3] = 255; } gg.putImageData(nd, 0, 0);
   g.globalCompositeOperation = 'overlay'; g.globalAlpha = .07; g.fillStyle = g.createPattern(GR, 'repeat'); g.fillRect(0, 0, SW, Hh); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over';
@@ -1670,7 +1675,7 @@ function composeStrip(set, lily) {
 }
 const toBlob = (c, q) => new Promise(r => c.toBlob(r, 'image/jpeg', q));
 async function buildStrips() {
-  const lily = lilyCanvas(560), a = composeStrip(shots.slice(0, 4), lily); await frame(); const b = composeStrip(shots.slice(4, 8), lily); await frame();
+  const lily = lilyCanvas(900), a = composeStrip(shots.slice(0, 4), lily); await frame(); const b = composeStrip(shots.slice(4, 8), lily); await frame();
   const sheet = document.createElement('canvas'); sheet.width = a.width * 2; sheet.height = a.height; const g = sheet.getContext('2d');
   g.drawImage(a, 0, 0); g.drawImage(b, a.width, 0); g.strokeStyle = paper === 'ink' ? 'rgba(255,255,255,.18)' : 'rgba(0,0,0,.14)'; g.setLineDash([10, 10]);
   g.beginPath(); g.moveTo(a.width, 0); g.lineTo(a.width, a.height); g.stroke();
