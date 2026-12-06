@@ -1662,10 +1662,11 @@ function lilyCanvas(width) {
   c.getContext('2d').drawImage(src, L.x, L.y, L.w, L.h, 0, 0, width, h); return c;
 }
 function composeStrip(set, lily) {
-  const SW = 720, M = 46, G = 22, fw = SW - 2 * M, fh = Math.round(fw / .886), foot = 400, Hh = M + 4 * fh + 3 * G + foot;
+  const SW = 720, M = 40, G = 0, fw = SW - 2 * M, fh = Math.round(fw / .886), foot = 400, Hh = M + 4 * fh + 3 * G + foot;
   const c = document.createElement('canvas'); c.width = SW; c.height = Hh; const g = c.getContext('2d');
   g.fillStyle = PAPER[paper].bg; g.fillRect(0, 0, SW, Hh);
-  set.forEach((s, i) => { const y = M + i * (fh + G); g.drawImage(grade(s, tone), M, y, fw, fh); g.strokeStyle = 'rgba(0,0,0,.08)'; g.strokeRect(M + .5, y + .5, fw - 1, fh - 1); });
+  set.forEach((s, i) => { const y = M + i * fh; g.drawImage(grade(s, tone), M, y, fw, fh); });
+  g.strokeStyle = 'rgba(0,0,0,.08)'; g.strokeRect(M + .5, M + .5, fw - 1, 4 * fh - 1);
   if (lily) { const fy = M + 4 * fh + 3 * G, box = foot - 70, s = Math.min((SW - 2 * M) * .7 / lily.width, box / lily.height), w = lily.width * s, h = lily.height * s;
     g.globalAlpha = .95; g.drawImage(lily, (SW - w) / 2, fy + 34 + (box - h) / 2, w, h); g.globalAlpha = 1; }
   const GR = document.createElement('canvas'); GR.width = GR.height = 128; const gg = GR.getContext('2d'), nd = gg.createImageData(128, 128);
